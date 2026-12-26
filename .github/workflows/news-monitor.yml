@@ -1,0 +1,43 @@
+name: News Monitor Backup2
+
+on:
+  schedule:
+    # 第三个备份仓库：每小时 05/11/20/27/36/43/52 分监测一次（与主仓库、备份仓库错峰互补）
+    - cron: '5,11,20,27,36,43,52 * * * *'
+  workflow_dispatch:  # 允许在 GitHub 网页手动点击运行，方便测试
+
+permissions:
+  contents: write     # 允许把去重状态文件提交回仓库
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+
+      - name: Run monitor (single check)
+        env:
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          TZ: Asia/Shanghai
+        run: python3 xinhua_news_monitor.py
+
+      - name: Persist state back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add xinhua_news_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update news monitor state"
+            git push
+          else
+            echo "No state changes to commit."
+          fi
