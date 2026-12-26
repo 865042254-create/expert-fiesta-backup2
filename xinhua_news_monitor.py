@@ -136,6 +136,7 @@ def fetch_main_state_titles():
         return set()
     try:
         import base64 as _b64
+        import urllib.request
         url = "https://api.github.com/repos/865042254-create/expert-fiesta/contents/xinhua_news_state.json"
         req = urllib.request.Request(url, headers={
             "Authorization": f"Bearer {token}",
