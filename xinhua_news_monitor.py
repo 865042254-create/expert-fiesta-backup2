@@ -126,6 +126,33 @@ def load_state():
     return {}
 
 
+def fetch_main_state_titles():
+    """读取主仓库最新去重状态，返回主仓库已推送过的标题集合。
+    仅在设置了 MAIN_STATE_TOKEN 时生效；读取失败时静默返回空集，
+    确保备份仓库在主仓库不可用时仍能独立兜底运行。
+    """
+    token = os.environ.get("MAIN_STATE_TOKEN", "")
+    if not token:
+        return set()
+    try:
+        import base64 as _b64
+        url = "https://api.github.com/repos/865042254-create/expert-fiesta/contents/xinhua_news_state.json"
+        req = urllib.request.Request(url, headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "news-monitor-backup",
+        })
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode())
+        main_state = json.loads(_b64.b64decode(data["content"]).decode("utf-8"))
+        titles = set(main_state.get("seen_titles", []))
+        print(f"[主仓库状态] 已同步 {len(titles)} 条主仓库已推送标题，避免重复推送")
+        return titles
+    except Exception as e:
+        print(f"[主仓库状态] 读取失败，备份将独立运行：{e}")
+        return set()
+
+
 def save_state(state):
     with open(CONFIG["state_file"], "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
@@ -343,6 +370,7 @@ def run_once(state, dry_run=False):
 
     # 已通知过的标题集合
     seen = set(state.get("seen_titles", []))
+    seen |= fetch_main_state_titles()  # 主仓库已推送的标题直接跳过
     new_items = []
     total_matched = 0
 
