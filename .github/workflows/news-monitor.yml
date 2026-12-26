@@ -27,6 +27,7 @@ jobs:
       - name: Run monitor (single check)
         env:
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          MAIN_STATE_TOKEN: ${{ secrets.MAIN_STATE_TOKEN }}
           TZ: Asia/Shanghai
         run: python3 xinhua_news_monitor.py
 
