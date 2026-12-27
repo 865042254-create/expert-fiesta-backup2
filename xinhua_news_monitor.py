@@ -187,6 +187,29 @@ def normalize_title(title):
     return " ".join(title.split())
 
 
+def dedup_key(title):
+    """去重键：剥离常见媒体前缀与标点，避免同一新闻因标题写法变化被重复推送。
+    仅用于去重比对与状态存储，不影响推送到钉钉的展示标题。
+    """
+    t = " ".join(title.split())
+    prefixes = (
+        "新华社消息丨", "新华社消息|", "新华社快讯：", "新华社快讯丨", "新华社快讯|",
+        "新华社述评丨", "新华述评丨", "新华时评丨", "新华时评：", "新华时评",
+        "新华社电：", "新华社电", "新华社记者", "新华社", "中新网：", "中新社：",
+    )
+    changed = True
+    while changed:
+        changed = False
+        for p in prefixes:
+            if t.startswith(p):
+                t = t[len(p):].strip()
+                changed = True
+                break
+    # 去除所有空白与标点/符号，仅保留文字与数字（Unicode 下汉字属 \w）
+    t = re.sub(r"[\s\W_]+", "", t, flags=re.UNICODE)
+    return t.lower()
+
+
 def is_valid_href(href):
     if not href:
         return False
@@ -370,8 +393,8 @@ def run_once(state, dry_run=False):
     is_first_run = not state.get("initialized", False)
 
     # 已通知过的标题集合
-    seen = set(state.get("seen_titles", []))
-    seen |= fetch_main_state_titles()  # 主仓库已推送的标题直接跳过
+    seen = {dedup_key(t) for t in state.get("seen_titles", [])}
+    seen |= {dedup_key(t) for t in fetch_main_state_titles()}  # 主仓库已推送的标题直接跳过
     new_items = []
     total_matched = 0
 
@@ -394,9 +417,10 @@ def run_once(state, dry_run=False):
                 f"-> 命中 {len(news)} 条"
             )
             for title, link in news:
-                if title not in seen:
+                key = dedup_key(title)
+                if key not in seen:
                     new_items.append((title, link, name))
-                    seen.add(title)
+                    seen.add(key)
         except requests.RequestException as e:
             print(f"[请求出错] {name} -> {e}")
         except Exception:
@@ -417,9 +441,10 @@ def run_once(state, dry_run=False):
                 f"-> 命中 {len(items)} 条"
             )
             for title, link in items:
-                if title not in seen:
+                key = dedup_key(title)
+            if key not in seen:
                     new_items.append((title, link, name))
-                    seen.add(title)
+                    seen.add(key)
         except requests.RequestException as e:
             print(f"[请求出错] {name} -> {e}")
         except ET.ParseError as e:
