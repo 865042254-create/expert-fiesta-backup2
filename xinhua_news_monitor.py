@@ -80,16 +80,12 @@ CONFIG = {
         },
     ],
     # 百家号作者主页（通过动态 JSON 接口读取，非静态 HTML）
-    # 每项：name 显示名 / uk 作者唯一ID / url 主页地址 / keywords 关键词过滤（None=全量）
-    # 注意：接口不能带 otherext 或 foe_id 参数，否则触发百度 foe 风控验证码
-    "baijiahao_sources": [
-        {
-            "name": "新华社·百家号",
-            "url": "https://author.baidu.com/home?from=bjh_article&app_id=1582378850174815",
-            "uk": "oNSw98gLRutvF-4v-Fiu3w",
-            "keywords": ["习近平"],  # 该号为综合稿，仅推习近平相关，避免刷屏
-        },
-    ],
+    # 说明：百度对 GitHub Actions 海外机房 IP 有硬性封禁（返回 /(ㄒoㄒ)/~~ 拦截页），
+    #       故云端默认留空。若将来在国内 IP 环境运行，把下面一项取消注释即可启用：
+    #       {"name": "新华社·百家号",
+    #        "url": "https://author.baidu.com/home?from=bjh_article&app_id=1582378850174815",
+    #        "uk": "oNSw98gLRutvF-4v-Fiu3w", "keywords": ["习近平"]}
+    "baijiahao_sources": [],
     # 要监测的公众号 RSS 地址（可填多个）
     # 微信公众号无公开列表页，需先用第三方服务转成 RSS 地址后填在这里
     # 每一项格式：{"name": 显示名称, "url": RSS地址, "keywords": 关键词列表或None}
