@@ -86,6 +86,15 @@ CONFIG = {
     #        "url": "https://author.baidu.com/home?from=bjh_article&app_id=1582378850174815",
     #        "uk": "oNSw98gLRutvF-4v-Fiu3w", "keywords": ["习近平"]}
     "baijiahao_sources": [],
+    # 新华社 App 时政频道（加密私有接口，由同目录 xinhua_app_fetch.js 抓取）
+    # GitHub Actions 云端 IP 实测可直连，发稿通常早于新华网网页；
+    # 仅推标题含「习近平」的稿件（与钉钉安全关键词一致），避免噪声
+    "xinhua_app": {
+        "enabled": True,
+        "name": "新华社App·时政",
+        "cid": "25295",
+        "keywords": ["习近平"],
+    },
     # 要监测的公众号 RSS 地址（可填多个）
     # 微信公众号无公开列表页，需先用第三方服务转成 RSS 地址后填在这里
     # 每一项格式：{"name": 显示名称, "url": RSS地址, "keywords": 关键词列表或None}
@@ -375,6 +384,37 @@ def fetch_baijiahao_news(uk, keywords=None, num=10, retries=3):
     raise last_err
 
 
+def fetch_xinhua_app_news(cfg):
+    """调用同目录 Node 抓取器读取新华社 App 时政频道，返回 [(标题, 链接), ...]。
+    Node 仅用内置 crypto 实现 3DES-ECB 解密，GitHub Actions runner 自带 Node，无需额外依赖。
+    """
+    import subprocess
+
+    js_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xinhua_app_fetch.js")
+    r = subprocess.run(
+        ["node", js_path, str(cfg.get("cid", "25295"))],
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    if r.returncode != 0:
+        raise RuntimeError("node 抓取器失败: " + (r.stderr or "").strip()[:200])
+    data = json.loads(r.stdout.strip())
+    kw = cfg.get("keywords")
+    results = {}
+    for it in data:
+        title = normalize_title(it.get("title") or "")
+        link = (it.get("url") or "").strip()
+        if not title or not link or not is_valid_href(link):
+            continue
+        if kw is not None and not any(k in title for k in kw):
+            continue
+        prev = results.get(link)
+        if prev is None or len(title) > len(prev):
+            results[link] = title
+    return list(results.items())
+
+
 def send_dingtalk_notification(news_items):
     """通过钉钉 Webhook 机器人发送群消息（多条新闻合并为一条，避免刷屏）"""
     webhook_url = CONFIG["dingtalk_webhook"]
@@ -534,6 +574,25 @@ def run_once(state, dry_run=False):
                     seen.add(key)
         except Exception as e:
             print(f"[百家号请求出错] {name} -> {e}")
+
+    # 4) 新华社 App 时政频道（加密接口，经 Node 抓取器）
+    app_cfg = CONFIG.get("xinhua_app", {})
+    if app_cfg.get("enabled"):
+        name = app_cfg.get("name") or "新华社App·时政"
+        try:
+            items = fetch_xinhua_app_news(app_cfg)
+            total_matched += len(items)
+            print(
+                f"[{now.strftime('%Y-%m-%d %H:%M:%S')}] [新华社App] {name} "
+                f"-> 命中 {len(items)} 条"
+            )
+            for title, link in items:
+                key = dedup_key(title)
+                if key not in seen:
+                    new_items.append((title, link, name))
+                    seen.add(key)
+        except Exception as e:
+            print(f"[新华社App请求出错] {name} -> {e}")
 
     # 首次运行且不推送时，仅记录基线
     if is_first_run and not CONFIG["notify_on_first_run"]:
