@@ -91,8 +91,8 @@ CONFIG = {
     # 仅推标题含「习近平」的稿件（与钉钉安全关键词一致），避免噪声
     "xinhua_app": {
         "enabled": True,
-        "name": "新华社App·时政",
-        "cid": "25295",
+        "name": "新华社App·全栏目",
+        "cid": "25295",  # 全栏目扫描时不再限定单频道
         "keywords": ["习近平", "总书记"],
     },
     # 要监测的公众号 RSS 地址（可填多个）
@@ -385,7 +385,7 @@ def fetch_baijiahao_news(uk, keywords=None, num=10, retries=3):
 
 
 def fetch_xinhua_app_news(cfg):
-    """调用同目录 Node 抓取器读取新华社 App 时政频道，返回 [(标题, 链接), ...]。
+    """调用同目录 Node 抓取器读取新华社 App 全栏目，返回 [(标题, 链接), ...]。
     Node 仅用内置 crypto 实现 3DES-ECB 解密，GitHub Actions runner 自带 Node，无需额外依赖。
     """
     import subprocess
@@ -395,7 +395,7 @@ def fetch_xinhua_app_news(cfg):
         ["node", js_path, str(cfg.get("cid", "25295"))],
         capture_output=True,
         text=True,
-        timeout=45,
+        timeout=90,
     )
     if r.returncode != 0:
         raise RuntimeError("node 抓取器失败: " + (r.stderr or "").strip()[:200])
@@ -578,7 +578,7 @@ def run_once(state, dry_run=False):
     # 4) 新华社 App 时政频道（加密接口，经 Node 抓取器）
     app_cfg = CONFIG.get("xinhua_app", {})
     if app_cfg.get("enabled"):
-        name = app_cfg.get("name") or "新华社App·时政"
+        name = app_cfg.get("name") or "新华社App·全栏目"
         try:
             items = fetch_xinhua_app_news(app_cfg)
             total_matched += len(items)
