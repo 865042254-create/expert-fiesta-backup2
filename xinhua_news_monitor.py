@@ -412,7 +412,7 @@ def fetch_xinhua_app_news(cfg):
         prev = results.get(link)
         if prev is None or len(title) > len(prev):
             results[link] = title
-    return list(results.items())
+    return [(t, l) for l, t in results.items()]
 
 
 def send_dingtalk_notification(news_items):
