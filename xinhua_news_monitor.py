@@ -91,7 +91,7 @@ CONFIG = {
     # 仅推标题含「习近平」的稿件（与钉钉安全关键词一致），避免噪声
     "xinhua_app": {
         "enabled": True,
-        "name": "新华社App·要闻时政",
+        "name": "新华社App·要闻时政学习",
         "cid": "25295",  # 要闻(470)+时政(25295)两栏目
         "keywords": ["习近平", "总书记"],
     },
@@ -209,9 +209,9 @@ def dedup_key(title):
     """
     t = " ".join(title.split())
     prefixes = (
-        "新华社消息丨", "新华社消息|", "新华社快讯：", "新华社快讯丨", "新华社快讯|",
-        "新华社述评丨", "新华述评丨", "新华时评丨", "新华时评：", "新华时评",
-        "新华社电：", "新华社电", "新华社记者", "新华社", "中新网：", "中新社：",
+        "新华社消息丨", "新华社消息|", "新华社消息｜", "新华社快讯：", "新华社快讯丨", "新华社快讯|", "新华社快讯｜",
+        "新华社述评丨", "新华社述评｜", "新华述评丨", "新华述评｜", "新华时评丨", "新华时评｜", "新华时评：", "新华时评",
+        "新华社电：", "新华社电｜", "新华社电", "新华社记者", "新华社", "中新网：", "中新社：",
     )
     changed = True
     while changed:
@@ -222,7 +222,7 @@ def dedup_key(title):
                 changed = True
                 break
     # 去除所有空白与标点/符号，仅保留文字与数字（Unicode 下汉字属 \w）
-    t = re.sub(r"[\s\W_]+", "", t, flags=re.UNICODE)
+    t = re.sub(r"[\s\W_丨]+", "", t, flags=re.UNICODE)
     return t.lower()
 
 
@@ -385,7 +385,7 @@ def fetch_baijiahao_news(uk, keywords=None, num=10, retries=3):
 
 
 def fetch_xinhua_app_news(cfg):
-    """调用同目录 Node 抓取器读取新华社 App 要闻、时政两栏目，返回 [(标题, 链接), ...]。
+    """调用同目录 Node 抓取器读取新华社 App 要闻、时政、学习三栏目，返回 [(标题, 链接), ...]。
     Node 仅用内置 crypto 实现 3DES-ECB 解密，GitHub Actions runner 自带 Node，无需额外依赖。
     """
     import subprocess
@@ -501,10 +501,10 @@ def run_once(state, dry_run=False):
     new_items = []
     total_matched = 0
 
-    # 0) 新华社 App 要闻/时政（优先执行，抢先以 App 链接推送；明文接口，经 Node 抓取器）
+    # 0) 新华社 App 要闻/时政/学习（优先执行，抢先以 App 链接推送；明文接口，经 Node 抓取器）
     app_cfg = CONFIG.get("xinhua_app", {})
     if app_cfg.get("enabled"):
-        name = app_cfg.get("name") or "新华社App·要闻时政"
+        name = app_cfg.get("name") or "新华社App·要闻时政学习"
         try:
             items = fetch_xinhua_app_news(app_cfg)
             total_matched += len(items)
