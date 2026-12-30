@@ -501,6 +501,25 @@ def run_once(state, dry_run=False):
     new_items = []
     total_matched = 0
 
+    # 0) 新华社 App 要闻/时政（优先执行，抢先以 App 链接推送；明文接口，经 Node 抓取器）
+    app_cfg = CONFIG.get("xinhua_app", {})
+    if app_cfg.get("enabled"):
+        name = app_cfg.get("name") or "新华社App·要闻时政"
+        try:
+            items = fetch_xinhua_app_news(app_cfg)
+            total_matched += len(items)
+            print(
+                f"[{now.strftime('%Y-%m-%d %H:%M:%S')}] [新华社App] {name} "
+                f"-> 命中 {len(items)} 条"
+            )
+            for title, link in items:
+                key = dedup_key(title)
+                if key not in seen:
+                    new_items.append((title, link, name))
+                    seen.add(key)
+        except Exception as e:
+            print(f"[新华社App请求出错] {name} -> {e}")
+
     # 1) 网页源：字符串按全局关键词过滤；字典可单独设 keywords / article_only
     for page_cfg in CONFIG["pages"]:
         if isinstance(page_cfg, str):
@@ -574,25 +593,6 @@ def run_once(state, dry_run=False):
                     seen.add(key)
         except Exception as e:
             print(f"[百家号请求出错] {name} -> {e}")
-
-    # 4) 新华社 App 时政频道（加密接口，经 Node 抓取器）
-    app_cfg = CONFIG.get("xinhua_app", {})
-    if app_cfg.get("enabled"):
-        name = app_cfg.get("name") or "新华社App·要闻时政"
-        try:
-            items = fetch_xinhua_app_news(app_cfg)
-            total_matched += len(items)
-            print(
-                f"[{now.strftime('%Y-%m-%d %H:%M:%S')}] [新华社App] {name} "
-                f"-> 命中 {len(items)} 条"
-            )
-            for title, link in items:
-                key = dedup_key(title)
-                if key not in seen:
-                    new_items.append((title, link, name))
-                    seen.add(key)
-        except Exception as e:
-            print(f"[新华社App请求出错] {name} -> {e}")
 
     # 首次运行且不推送时，仅记录基线
     if is_first_run and not CONFIG["notify_on_first_run"]:
