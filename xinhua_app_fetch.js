@@ -2,6 +2,7 @@
 // 接口 POST https://xhpfmapi.xinhuaxmt.com/v708/core/indexlist（明文 JSON，无需 3DES）
 //   要闻: columnid=470,   columntype=4001
 //   时政: columnid=25295, columntype=4016
+//   学习: columnid=23140, columntype=4019（总书记报道/第一观察/近镜头集中地）
 // 输出 JSON 数组 [{title,url,releasedate,id}, ...]，按 url 去重
 'use strict';
 const https = require('https');
@@ -53,6 +54,7 @@ function isRecent(rd, maxDays) {
 const COLUMNS = [
   { name: '要闻', columnid: 470, columntype: 4001 },
   { name: '时政', columnid: 25295, columntype: 4016 },
+  { name: '学习', columnid: 23140, columntype: 4019 },
 ];
 
 (async () => {
