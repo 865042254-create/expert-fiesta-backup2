@@ -515,7 +515,10 @@ def run_once(state, dry_run=False):
                 f"-> 命中 {len(items)} 条"
             )
             for title, link in items:
-                key = dedup_key(title)
+                # App 源按文章 docid 去重：同一标题不同 docid（如快讯/正式稿、
+                # 贺词多版本）视为不同稿件，各自都能推送，避免漏推有正文的正式稿
+                m = re.search(r"/share/(\d+)", link) or re.search(r"docid=(\d+)", link)
+                key = ("appdoc" + m.group(1)) if m else dedup_key(title)
                 if key not in seen:
                     new_items.append((title, link, name))
                     seen.add(key)
