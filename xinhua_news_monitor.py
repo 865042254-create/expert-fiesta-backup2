@@ -120,7 +120,7 @@ CONFIG = {
         os.path.dirname(os.path.abspath(__file__)), "xinhua_news_state.json"
     ),
     # 状态文件中最多保留多少条历史标题（防止文件无限变大）
-    "max_stored_items": 300,
+    "max_stored_items": 3000,  # 扩容避免常驻首页旧闻的key被滚动裁剪挤出后重复推送
 }
 
 HEADERS = {
